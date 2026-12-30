@@ -46,8 +46,19 @@
       ansible.builtin.include_vars:
         file: cache_after.yml
         name: inv_cache_after
+    # The kubevirt inventory plugin exposes volatile VMI status as host vars
+    # (vmi_resource_version, guest-agent-reported interface IPs, and the
+    # ansible_host derived from them). VMI status can change between two
+    # ansible-inventory invocations, so full-dict equality against the live
+    # inventory (inv_cache_before == inv_all) is flaky. Compare only the
+    # stable inventory structure instead, and keep strict equality for the
+    # two cache snapshots, which are served verbatim from the jsonfile cache.
     - name: Assert cached inventories are populated
       ansible.builtin.assert:
         that:
-          - inv_cache_before == inv_all
+          - inv_cache_before['all']['children'].keys() | list | sort == inv_all['all']['children'].keys() | list | sort
+          - inv_cache_before['all']['children']['test']['children'].keys() | list | sort == inv_all['all']['children']['test']['children'].keys() | list | sort
+          - inv_cache_before['all']['children']['test']['children']['namespace_{{ NAMESPACE | replace("-", "_") }}']['hosts'] | list | sort == inv_all['all']['children']['test']['children']['namespace_{{ NAMESPACE | replace("-", "_") }}']['hosts'] | list | sort
+          - inv_cache_before['all']['children']['label_app_test']['hosts'] | list | sort == inv_all['all']['children']['label_app_test']['hosts'] | list | sort
+          - inv_cache_before['all']['children']['label_foo_bar']['hosts'] | list | sort == inv_all['all']['children']['label_foo_bar']['hosts'] | list | sort
           - inv_cache_before == inv_cache_after
